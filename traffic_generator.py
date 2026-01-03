@@ -3,7 +3,7 @@ import time
 import random
 import threading
 
-API_URL = "http://localhost:8000/api/logs"
+API_URL = "http://localhost:8001/api/logs"
 
 NORMAL_PATHS = ["/home", "/about", "/contact", "/products", "/login", "/dashboard", "/api/data"]
 ATTACK_PATHS = ["/wp-admin", "/.env", "/backup.sql", "/etc/passwd", "/shell.php"]

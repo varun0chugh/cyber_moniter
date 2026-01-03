@@ -3,7 +3,9 @@ from sqlmodel import Session, select, func
 from .database import engine
 from .models import LogEntry, Alert
 from .detector import analyze_log
+from .sockets import manager
 import datetime
+import json
 
 router = APIRouter()
 
@@ -17,10 +19,17 @@ async def ingest_log(log: LogEntry, background_tasks: BackgroundTasks, session: 
     session.commit()
     session.refresh(log)
     
+    # Broadcast to WebSocket clients
+    await manager.broadcast(json.dumps({
+        "type": "log",
+        "data": log.dict()
+    }, default=str))
+    
     # Trigger analysis in background
     background_tasks.add_task(analyze_log, log.id)
     
     return {"status": "received", "id": log.id}
+
 
 @router.get("/logs/poll")
 def poll_logs(last_id: int = 0, session: Session = Depends(get_session)):

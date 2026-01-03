@@ -1,7 +1,13 @@
 const API_BASE = '/api';
+const WS_URL = 'ws://' + window.location.host + '/ws';
+
+// Auth Check
+const token = localStorage.getItem('token');
+if (!token) {
+    window.location.href = '/login.html';
+}
 
 // State
-let lastLogId = 0;
 let lastAlertId = 0;
 
 // DOM Elements
@@ -10,6 +16,8 @@ const alertsContainer = document.getElementById('alerts-container');
 const rpmEl = document.getElementById('stats-rpm');
 const bandwidthEl = document.getElementById('stats-bandwidth');
 const threatsEl = document.getElementById('stats-threats');
+const statusText = document.querySelector('.status-text');
+const dot = document.querySelector('.dot');
 
 // Formatter
 const timeFormatter = new Intl.DateTimeFormat('en-US', {
@@ -20,39 +28,72 @@ function updateTime() {
     document.getElementById('time-display').textContent = timeFormatter.format(new Date());
 }
 
-async function fetchLogs() {
+// Stats polling (separate from logs/alerts stream)
+async function fetchStats() {
     try {
-        const response = await fetch(`${API_BASE}/logs/poll?last_id=${lastLogId}`);
-        if (!response.ok) return;
-
-        const data = await response.json();
-        const logs = data.logs;
-
-        if (logs.length > 0) {
-            // Remove initial loading state if present
-            const loading = document.querySelector('.loading-entry');
-            if (loading) loading.remove();
-
-            logs.forEach(log => {
-                prependLog(log);
-                if (log.id > lastLogId) lastLogId = log.id;
-            });
-
-            // Limit feed size
-            while (logFeed.children.length > 50) {
-                logFeed.lastElementChild.remove();
-            }
+        const response = await fetch(`${API_BASE}/stats`, {
+            headers: { 'Authorization': `Bearer ${token}` }
+        });
+        if (response.status === 401) {
+            window.location.href = '/login.html';
+            return;
         }
+        if (!response.ok) return;
+        const stats = await response.json();
+
+        rpmEl.innerText = stats.rpm;
+        bandwidthEl.innerText = (stats.bandwidth_bytes / 1024 / 1024).toFixed(2) + ' MB';
     } catch (e) {
-        console.error("Polling error", e);
+        console.error("Stats error", e);
     }
 }
 
+// WebSocket Connection
+function connectWebSocket() {
+    const ws = new WebSocket(WS_URL);
+
+    ws.onmid = () => {
+        console.log("WS Connected");
+        statusText.innerText = "SYSTEM ONLINE";
+        dot.className = "dot pulse-green";
+        const loading = document.querySelector('.loading-entry');
+        if (loading) loading.textContent = "System Connected. Monitoring Traffic...";
+    };
+
+    ws.onmessage = (event) => {
+        const msg = JSON.parse(event.data);
+
+        if (msg.type === 'log') {
+            prependLog(msg.data);
+        } else if (msg.type === 'alert') {
+            prependAlert(msg.data);
+        }
+    };
+
+    ws.onclose = () => {
+        console.log("WS Disconnected");
+        statusText.innerText = "OFFLINE";
+        dot.className = "dot"; // Remove pulse
+        setTimeout(connectWebSocket, 3000); // Reconnect
+    };
+
+    ws.onerror = (err) => {
+        console.error("WS Error", err);
+        ws.close();
+    };
+}
+
 function prependLog(log) {
+    // Limits
+    if (logFeed.children.length > 50) logFeed.lastElementChild.remove();
+
+    // Remove loading
+    const loading = document.querySelector('.loading-entry');
+    if (loading) loading.remove();
+
     const div = document.createElement('div');
     div.className = `log-entry ${log.is_anomaly ? 'anomaly' : ''}`;
 
-    // Status color logic
     const statusClass = log.status_code >= 500 ? 'status-code-500' :
         log.status_code >= 400 ? 'status-code-400' : 'status-code-200';
 
@@ -69,27 +110,17 @@ function prependLog(log) {
     logFeed.insertBefore(div, logFeed.firstChild);
 }
 
-async function fetchAlerts() {
+// Initial Alert Fetch (to populate history)
+async function fetchRecentAlerts() {
     try {
-        const response = await fetch(`${API_BASE}/alerts/poll?last_id=${lastAlertId}`);
+        const response = await fetch(`${API_BASE}/alerts/poll?last_id=0`, {
+            headers: { 'Authorization': `Bearer ${token}` }
+        });
         if (!response.ok) return;
-
         const data = await response.json();
-        const alerts = data.alerts;
-
-        if (alerts.length > 0) {
-            alerts.forEach(alert => {
-                prependAlert(alert);
-                if (alert.id > lastAlertId) lastAlertId = alert.id;
-            });
-
-            // Update Threat Counter
-            const currentThreats = parseInt(threatsEl.innerText);
-            threatsEl.innerText = currentThreats + alerts.length;
-        }
-    } catch (e) {
-        console.error("Alert polling error", e);
-    }
+        data.alerts.forEach(prependAlert);
+        threatsEl.innerText = data.alerts.length;
+    } catch (e) { console.error(e); }
 }
 
 function prependAlert(alert) {
@@ -97,8 +128,6 @@ function prependAlert(alert) {
     div.className = 'alert-item';
 
     const time = new Date(alert.timestamp).toLocaleTimeString();
-
-    // Check if description has AI split
     let [desc, aiSummary] = alert.description.split('\n\n');
     aiSummary = aiSummary || '';
 
@@ -116,22 +145,9 @@ function prependAlert(alert) {
     alertsContainer.insertBefore(div, alertsContainer.firstChild);
 }
 
-async function fetchStats() {
-    try {
-        const response = await fetch(`${API_BASE}/stats`);
-        if (!response.ok) return;
-        const stats = await response.json();
-
-        rpmEl.innerText = stats.rpm;
-        bandwidthEl.innerText = (stats.bandwidth_bytes / 1024 / 1024).toFixed(2) + ' MB';
-    } catch (e) {
-        console.error("Stats error", e);
-    }
-}
-
 // Init
 setInterval(updateTime, 1000);
-setInterval(fetchLogs, 1000);
-setInterval(fetchAlerts, 2000);
-setInterval(fetchStats, 3000);
+setInterval(fetchStats, 3000); // Keep polling stats as they are aggregate
 updateTime();
+fetchRecentAlerts();
+connectWebSocket();
