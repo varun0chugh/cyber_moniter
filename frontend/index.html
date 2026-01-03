@@ -1,0 +1,92 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>SENTRY | AI Cyber Monitor</title>
+    <link rel="preconnect" href="https://fonts.googleapis.com">
+    <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+    <link href="https://fonts.googleapis.com/css2?family=Outfit:wght@300;400;600;700&family=Space+Mono:wght@400;700&display=swap" rel="stylesheet">
+    <link rel="stylesheet" href="style.css">
+</head>
+<body>
+    <div class="app-container">
+        <!-- Sidebar / Navigation -->
+        <nav class="sidebar">
+            <div class="logo">
+                <div class="logo-icon"></div>
+                <h1>SENTRY<span class="highlight">.AI</span></h1>
+            </div>
+            <div class="status-indicator">
+                <span class="dot pulse-green"></span>
+                <span class="status-text">SYSTEM ONLINE</span>
+            </div>
+            <div class="nav-links">
+                <a href="#" class="active">Live Monitoring</a>
+                <a href="#">Threat Intel</a>
+                <a href="#">System Health</a>
+                <a href="#">Settings</a>
+            </div>
+        </nav>
+
+        <!-- Main Content -->
+        <main class="dashboard">
+            <header class="top-bar">
+                <h2>Live Threat Dashboard</h2>
+                <div class="time-display" id="time-display">--:--:--</div>
+            </header>
+
+            <!-- KPI Cards -->
+            <div class="stats-grid">
+                <div class="card stat-card">
+                    <h3>Requests / Min</h3>
+                    <div class="value" id="stats-rpm">0</div>
+                    <div class="trend up">+12% <span class="dim">vs last hr</span></div>
+                </div>
+                <div class="card stat-card">
+                    <h3>Active Threats</h3>
+                    <div class="value danger" id="stats-threats">0</div>
+                    <div class="trend" id="stats-threats-trend">Warning Lvl</div>
+                </div>
+                <div class="card stat-card">
+                    <h3>Bandwidth</h3>
+                    <div class="value" id="stats-bandwidth">0 MB</div>
+                    <div class="trend dim">Stable</div>
+                </div>
+            </div>
+
+            <div class="content-grid">
+                <!-- Live Log Feed -->
+                <div class="card log-section">
+                    <div class="card-header">
+                        <h3><span class="icon">▤</span> Live Network Traffic</h3>
+                        <div class="live-tag">REQ FEED</div>
+                    </div>
+                    <div class="log-table-header">
+                        <span>Time</span>
+                        <span>Method</span>
+                        <span>Path</span>
+                        <span>Status</span>
+                        <span>Origin IP</span>
+                    </div>
+                    <div class="log-feed" id="log-feed">
+                        <!-- Logs injected here -->
+                        <div class="log-entry loading-entry">Waiting for traffic...</div>
+                    </div>
+                </div>
+
+                <!-- Alerts Panel -->
+                <div class="card alert-section">
+                    <div class="card-header">
+                        <h3><span class="icon">⚠</span> AI Threat Analysis</h3>
+                    </div>
+                    <div class="alerts-container" id="alerts-container">
+                        <!-- Alerts injected here -->
+                    </div>
+                </div>
+            </div>
+        </main>
+    </div>
+    <script src="app.js"></script>
+</body>
+</html>
